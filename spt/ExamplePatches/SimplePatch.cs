@@ -2,6 +2,7 @@
 using EFT.InventoryLogic;
 using EFT.Animations;
 using EFT.CameraControl;
+using EFT.PostEffects;
 using EFT.UI;
 using EFT.UI.Settings;
 using HarmonyLib;
@@ -189,7 +190,8 @@ namespace NonPipScopes.ExamplePatches {
 
         public static void ChangeMainCamFOV(Player player)
         {
-            var fovManager = Plugin.Instance.FovManager;
+            var plugin = Plugin.Instance;
+            var fovManager = plugin.FovManager;
             var camera = CameraClass.Instance.Camera;
 
             var pwa = player.ProceduralWeaponAnimation;
@@ -198,6 +200,10 @@ namespace NonPipScopes.ExamplePatches {
             float baseFov = pwa.Single_2;
             float zoom = 1f;
 
+            if (!plugin.CullingMaskOption.HasValue)
+            {
+                plugin.CullingMaskOption = new Option<int>(camera.cullingMask);
+            }
             if (firearmController
                 && pwa.PointOfView == EPointOfView.FirstPerson
                 && !pwa.Sprint
@@ -226,8 +232,16 @@ namespace NonPipScopes.ExamplePatches {
                     // var weaponRoot = firearmController.ControllerGameObject;
                     // var handsRoot = player.PlayerBody.BodySkins[EBodyModelPart.Hands];
 
+                    var playerLayer = LayerMask.NameToLayer("Player");
+
                     var opticCamera = CameraClass.Instance.OpticCameraManager.Camera;
-                    opticCamera.gameObject.SetActive(false);
+                    opticCamera.cullingMask = Helpers.RemoveLayer(opticCamera.cullingMask, playerLayer);
+                    opticCamera.targetTexture = null;
+                    opticCamera.depth = 0;
+
+                    camera.cullingMask = Helpers.AddLayer(0, playerLayer);
+                    camera.clearFlags = CameraClearFlags.Nothing;
+                    camera.depth = 1;
 
                     var scope = pwa.CurrentScope.ScopePrefabCache;
                     var opticSight = scope.CurrentModOpticSight;
@@ -241,6 +255,12 @@ namespace NonPipScopes.ExamplePatches {
 
                     Logger.LogWarning($"AssaultScope zoom: {zoom}");
                 }
+            }
+            else
+            {
+                camera.cullingMask = plugin.CullingMaskOption.Value;
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.depth = 1;
             }
 
             var resultFov = baseFov;
@@ -262,37 +282,37 @@ namespace NonPipScopes.ExamplePatches {
             player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
             player.SetCompensationScale(false);
 
-            var cullingMask = camera.cullingMask;
-            var playerLayer = LayerMask.NameToLayer("Player");
-            var onlyPlayerLayerMask = Helpers.AddLayer(0, playerLayer);
+            // var cullingMask = camera.cullingMask;
+            // var playerLayer = LayerMask.NameToLayer("Player");
+            // var onlyPlayerLayerMask = Helpers.AddLayer(0, playerLayer);
 
-            if (cullingMask != onlyPlayerLayerMask) {
-                var clearFlags = camera.clearFlags;
+            // if (cullingMask != onlyPlayerLayerMask) {
+            //     var clearFlags = camera.clearFlags;
 
-                camera.cullingMask = onlyPlayerLayerMask;
-                camera.clearFlags = CameraClearFlags.Depth;
+            //     camera.cullingMask = onlyPlayerLayerMask;
+            //     camera.clearFlags = CameraClearFlags.Depth;
 
-                var worldCameraGO = new GameObject("WorldCamera", typeof(Camera));
+            //     var worldCameraGO = new GameObject("WorldCamera", typeof(Camera));
 
-                var worldCamera = worldCameraGO.GetComponent<Camera>();
-                worldCamera.allowMSAA = camera.allowMSAA;
-                worldCamera.cullingMask = Helpers.RemoveLayer(cullingMask, playerLayer);
-                worldCamera.nearClipPlane = camera.nearClipPlane;
-                worldCamera.fieldOfView = baseFov;
-                worldCamera.depth = camera.depth - 1;
-                worldCamera.clearFlags = clearFlags;
-                worldCamera.depthTextureMode = camera.depthTextureMode;
-                worldCamera.eventMask = camera.eventMask;
+            //     var worldCamera = worldCameraGO.GetComponent<Camera>();
+            //     worldCamera.allowMSAA = camera.allowMSAA;
+            //     worldCamera.cullingMask = Helpers.RemoveLayer(cullingMask, playerLayer);
+            //     worldCamera.nearClipPlane = camera.nearClipPlane;
+            //     worldCamera.fieldOfView = baseFov;
+            //     worldCamera.depth = camera.depth - 1;
+            //     worldCamera.clearFlags = clearFlags;
+            //     worldCamera.depthTextureMode = camera.depthTextureMode;
+            //     worldCamera.eventMask = camera.eventMask;
 
-                var worldCameraTrasform = worldCameraGO.transform;
-                worldCameraTrasform.SetParent(camera.transform);
-                worldCameraTrasform.localPosition = Vector3.zero;
-                worldCameraTrasform.localRotation = Quaternion.identity;
+            //     var worldCameraTrasform = worldCameraGO.transform;
+            //     worldCameraTrasform.SetParent(camera.transform);
+            //     worldCameraTrasform.localPosition = Vector3.zero;
+            //     worldCameraTrasform.localRotation = Quaternion.identity;
 
-                Plugin.Instance.WorldCamera = worldCamera;
-            }
+            //     Plugin.Instance.WorldCamera = worldCamera;
+            // }
 
-            Plugin.Instance.ChangeWorldCameraFov(resultFov, 1);
+            // Plugin.Instance.ChangeWorldCameraFov(resultFov, 1);
         }
     }
 
@@ -322,4 +342,6 @@ namespace NonPipScopes.ExamplePatches {
             return true;
         }
     }
+
+
 }

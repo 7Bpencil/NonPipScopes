@@ -18,6 +18,7 @@ namespace NonPipScopes {
     	public Shader OpticSightShader;
 		public Coroutine ChangeFovCoroutine;
 		public Camera WorldCamera;
+        public Option<int> CullingMaskOption;
 
         private void Awake() {
             Instance = this;
