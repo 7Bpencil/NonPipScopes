@@ -35,6 +35,8 @@ namespace NonPipScopes {
             new Patch_Player_CalculateScaleValueByFov().Enable();
             new Patch_PwaWeaponParamsPatch().Enable();
 			new Patch_OpticSight_LensFade().Enable();
+            new Patch_GPUInstancerManager_smethod_1().Enable();
+            new Patch_GPUInstancerManager_CreateMotionVectorsData().Enable();
         }
 
         private void Update() {

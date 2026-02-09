@@ -15,6 +15,7 @@ using UnityEngine;
 using UnityEngine.Rendering;
 using System.Text;
 using System.Collections.Generic;
+using GPUInstancer;
 using static EFT.Player;
 
 namespace NonPipScopes.ExamplePatches {
@@ -136,11 +137,11 @@ namespace NonPipScopes.ExamplePatches {
     // changes "HUD FOV", or how the player model is rendered
     public class Patch_Player_CalculateScaleValueByFov : ModulePatch
     {
-        private static FieldInfo _ribcageScaleCompensated;
+        private static TypedFieldInfo<Player, float> _ribcageScaleCompensated;
 
         protected override MethodBase GetTargetMethod()
         {
-            _ribcageScaleCompensated = AccessTools.Field(typeof(Player), "_ribcageScaleCompensated");
+            _ribcageScaleCompensated = new TypedFieldInfo<Player, float>("_ribcageScaleCompensated");
             return typeof(Player).GetMethod("CalculateScaleValueByFov");
         }
 
@@ -154,7 +155,7 @@ namespace NonPipScopes.ExamplePatches {
                 // scale = fovData.Zoom;
             }
 
-            _ribcageScaleCompensated.SetValue(__instance, scale);
+            _ribcageScaleCompensated.Set(__instance, scale);
 
             return false;
         }
@@ -163,25 +164,25 @@ namespace NonPipScopes.ExamplePatches {
     // reset camera zoom on weapon change and scope switch
     public class Patch_PwaWeaponParamsPatch : ModulePatch
     {
-        private static FieldInfo _playerField;
-        private static FieldInfo _fcField;
+        private static TypedFieldInfo<FirearmController, Player> _playerField;
+        private static TypedFieldInfo<ProceduralWeaponAnimation, FirearmController> _fcField;
 
         protected override MethodBase GetTargetMethod()
         {
-            _playerField = AccessTools.Field(typeof(FirearmController), "_player");
-            _fcField = AccessTools.Field(typeof(ProceduralWeaponAnimation), "_firearmController");
+            _playerField = new TypedFieldInfo<FirearmController, Player>("_player");
+            _fcField = new TypedFieldInfo<ProceduralWeaponAnimation, FirearmController>("_firearmController");
             return typeof(EFT.Animations.ProceduralWeaponAnimation).GetMethod("method_23", BindingFlags.Instance | BindingFlags.Public);
         }
 
         [PatchPostfix]
         private static void PatchPostfix(ref EFT.Animations.ProceduralWeaponAnimation __instance)
         {
-            var firearmController = (FirearmController)_fcField.GetValue(__instance);
+            var firearmController = _fcField.Get(__instance);
             if (!firearmController) {
                 return;
             }
 
-            var player = (Player)_playerField.GetValue(firearmController);
+            var player = _playerField.Get(firearmController);
             if (player && player.IsYourPlayer)
             {
                 ChangeMainCamFOV(player);
@@ -343,5 +344,196 @@ namespace NonPipScopes.ExamplePatches {
         }
     }
 
+    public class Patch_GPUInstancerManager_smethod_1 : ModulePatch
+    {
+        private static TypedFieldInfo<GPUInstancerManager, RenderTexture> _motionVectorsRtOptic;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTexture> _motionVectorsRtDepthOptic;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTargetIdentifier[]> _mrtOptic;
+
+        protected override MethodBase GetTargetMethod()
+        {
+            _motionVectorsRtOptic = new TypedFieldInfo<GPUInstancerManager, RenderTexture>("motionVectorsRtOptic");
+            _motionVectorsRtDepthOptic = new TypedFieldInfo<GPUInstancerManager, RenderTexture>("motionVectorsRtDepthOptic");
+            _mrtOptic = new TypedFieldInfo<GPUInstancerManager, RenderTargetIdentifier[]>("mrtOptic");
+
+            return typeof(GPUInstancerManager).GetMethod("smethod_1", BindingFlags.Instance | BindingFlags.Public | BindingFlags.Static);
+        }
+
+        [PatchPrefix]
+        public static bool PatchPrefix()
+        {
+            var motionVectorsRtOptic = _motionVectorsRtOptic.Get(null);
+			if (motionVectorsRtOptic != null)
+			{
+				motionVectorsRtOptic.Release();
+				global::UnityEngine.Object.DestroyImmediate(motionVectorsRtOptic);
+			}
+            motionVectorsRtOptic = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.RGHalf, RenderTextureReadWrite.Linear)
+			{
+				name = "GrassMotionVectorsOpticRT",
+				useMipMap = false,
+				antiAliasing = 1,
+				wrapMode = TextureWrapMode.Clamp
+			};
+            _motionVectorsRtOptic.Set(null, motionVectorsRtOptic);
+
+            var motionVectorsRtDepthOptic = _motionVectorsRtDepthOptic.Get(null);
+			if (motionVectorsRtDepthOptic != null)
+			{
+				motionVectorsRtDepthOptic.Release();
+				global::UnityEngine.Object.DestroyImmediate(motionVectorsRtDepthOptic);
+			}
+            motionVectorsRtDepthOptic = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear)
+			{
+				name = "GrassMotionVectorsDepthOpticRT",
+				useMipMap = false,
+				antiAliasing = 1,
+				wrapMode = TextureWrapMode.Clamp
+			};
+            _motionVectorsRtDepthOptic.Set(null, motionVectorsRtDepthOptic);
+
+			_mrtOptic.Set(null, new RenderTargetIdentifier[]
+			{
+				motionVectorsRtOptic,
+				motionVectorsRtDepthOptic
+			});
+            return false;
+        }
+    }
+
+    public class Patch_GPUInstancerManager_CreateMotionVectorsData : ModulePatch
+    {
+        private static TypedFieldInfo<GPUInstancerManager, CommandBuffer> _motionVectorsCb;
+        private static TypedFieldInfo<GPUInstancerManager, CommandBuffer> _motionVectorsAfterCb;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTexture> _motionVectorsRt;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTexture> _motionVectorsRtDepth;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTargetIdentifier[]> _mrt;
+
+        private static TypedFieldInfo<GPUInstancerManager, CommandBuffer> _motionVectorsCbOptic;
+        private static TypedFieldInfo<GPUInstancerManager, CommandBuffer> _motionVectorsAfterCbOptic;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTexture> _motionVectorsRtOptic;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTexture> _motionVectorsRtDepthOptic;
+        private static TypedFieldInfo<GPUInstancerManager, RenderTargetIdentifier[]> _mrtOptic;
+
+        private static TypedFieldInfo<GPUInstancerManager, int> int_1;
+
+        protected override MethodBase GetTargetMethod()
+        {
+            _motionVectorsCb = new TypedFieldInfo<GPUInstancerManager, CommandBuffer>("motionVectorsCb");
+            _motionVectorsAfterCb = new TypedFieldInfo<GPUInstancerManager, CommandBuffer>("motionVectorsAfterCb");
+            _motionVectorsRt = new TypedFieldInfo<GPUInstancerManager, RenderTexture>("motionVectorsRt");
+            _motionVectorsRtDepth = new TypedFieldInfo<GPUInstancerManager, RenderTexture>("motionVectorsRtDepth");
+            _mrt = new TypedFieldInfo<GPUInstancerManager, RenderTargetIdentifier[]>("mrt");
+
+            _motionVectorsCbOptic = new TypedFieldInfo<GPUInstancerManager, CommandBuffer>("motionVectorsCbOptic");
+            _motionVectorsAfterCbOptic = new TypedFieldInfo<GPUInstancerManager, CommandBuffer>("motionVectorsAfterCbOptic");
+            _motionVectorsRtOptic = new TypedFieldInfo<GPUInstancerManager, RenderTexture>("motionVectorsRtOptic");
+            _motionVectorsRtDepthOptic = new TypedFieldInfo<GPUInstancerManager, RenderTexture>("motionVectorsRtDepthOptic");
+            _mrtOptic = new TypedFieldInfo<GPUInstancerManager, RenderTargetIdentifier[]>("mrtOptic");
+
+            int_1 = new TypedFieldInfo<GPUInstancerManager, int>("int_1");
+
+            return typeof(GPUInstancerManager).GetMethod("CreateMotionVectorsData", BindingFlags.Instance | BindingFlags.Public);
+        }
+
+        [PatchPrefix]
+        public static bool PatchPrefix(ref GPUInstancerManager __instance)
+		{
+			__instance.DisposeMotionVectorsData();
+			_motionVectorsCb.Set(__instance, new CommandBuffer
+			{
+				name = "MotionVectorsPASS"
+			});
+			_motionVectorsAfterCb.Set(__instance, new CommandBuffer
+			{
+				name = "MotionVectorsAfterPASS"
+			});
+
+            var motionVectorsRt = _motionVectorsRt.Get(__instance);
+			if (motionVectorsRt != null)
+			{
+				motionVectorsRt.Release();
+				global::UnityEngine.Object.DestroyImmediate(motionVectorsRt);
+			}
+			motionVectorsRt = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.RGHalf, RenderTextureReadWrite.Linear)
+			{
+				name = "GrassMotionVectorsRT",
+				useMipMap = false,
+				antiAliasing = 1,
+				wrapMode = TextureWrapMode.Clamp
+			};
+            _motionVectorsRt.Set(__instance, motionVectorsRt);
+
+            var motionVectorsRtDepth = _motionVectorsRtDepth.Get(__instance);
+			if (motionVectorsRtDepth != null)
+			{
+				motionVectorsRtDepth.Release();
+				global::UnityEngine.Object.DestroyImmediate(motionVectorsRtDepth);
+			}
+			motionVectorsRtDepth = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.RFloat)
+			{
+				name = "GrassMotionVectorsDepthRT",
+				useMipMap = false,
+				antiAliasing = 1,
+				wrapMode = TextureWrapMode.Clamp
+			};
+            _motionVectorsRtDepth.Set(__instance, motionVectorsRtDepth);
+
+			_mrt.Set(__instance, new RenderTargetIdentifier[]
+			{
+				motionVectorsRt,
+				motionVectorsRtDepth
+			});
+
+			_motionVectorsCbOptic.Set(__instance, new CommandBuffer
+			{
+				name = "MotionVectorsOpticPASS"
+			});
+			_motionVectorsAfterCbOptic.Set(__instance, new CommandBuffer
+			{
+				name = "MotionVectorsAfterOpticPASS"
+			});
+
+            var motionVectorsRtOptic = _motionVectorsRtOptic.Get(__instance);
+			if (motionVectorsRtOptic != null)
+			{
+				motionVectorsRtOptic.Release();
+				global::UnityEngine.Object.DestroyImmediate(motionVectorsRtOptic);
+			}
+			motionVectorsRtOptic = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.RGHalf, RenderTextureReadWrite.Linear)
+			{
+				name = "GrassMotionVectorsOpticRT",
+				useMipMap = false,
+				antiAliasing = 1,
+				wrapMode = TextureWrapMode.Clamp
+			};
+            _motionVectorsRtOptic.Set(__instance, motionVectorsRtOptic);
+
+            var motionVectorsRtDepthOptic = _motionVectorsRtDepthOptic.Get(__instance);
+			if (motionVectorsRtDepthOptic != null)
+			{
+				motionVectorsRtDepthOptic.Release();
+				global::UnityEngine.Object.DestroyImmediate(motionVectorsRtDepthOptic);
+			}
+			motionVectorsRtDepthOptic = new RenderTexture(Screen.width, Screen.height, 0, RenderTextureFormat.RFloat, RenderTextureReadWrite.Linear)
+			{
+				name = "GrassMotionVectorsDepthOpticRT",
+				useMipMap = false,
+				antiAliasing = 1,
+				wrapMode = TextureWrapMode.Clamp
+			};
+            _motionVectorsRtDepthOptic.Set(__instance, motionVectorsRtDepthOptic);
+
+			_mrtOptic.Set(__instance, new RenderTargetIdentifier[]
+			{
+				motionVectorsRtOptic,
+				motionVectorsRtDepthOptic
+			});
+			Shader.SetGlobalFloat(int_1.Get(__instance), 1f);
+
+            return false;
+		}
+
+    }
 
 }
