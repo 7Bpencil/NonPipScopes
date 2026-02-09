@@ -34,16 +34,28 @@ namespace NonPipScopes.ExamplePatches
 			_commandBuffer.name = "BackLensMask";
 			_commandBuffer.DrawRenderer(_meshRenderer, _meshRenderer.material);
 
-			var camera = CameraClass.Instance.Camera;
+			var camera = Plugin.Instance.WorldCamera;
 			camera.AddCommandBuffer(CameraEvent.BeforeGBuffer, _commandBuffer);
 		}
 
 		public void OnDestroy()
 		{
-			var camera = CameraClass.Instance.Camera;
-			camera.RemoveCommandBuffer(CameraEvent.BeforeGBuffer, _commandBuffer);
-			_commandBuffer.Release();
-            _commandBuffer = null;
+			var camera = Plugin.Instance.WorldCamera;
+			if (camera)
+			{
+				camera.RemoveCommandBuffer(CameraEvent.BeforeGBuffer, _commandBuffer);
+			}
+			else {
+				Plugin.Instance.LoggerInstance.LogWarning("No Camera");
+			}
+			if (_commandBuffer != null)
+			{
+				_commandBuffer.Release();
+	            _commandBuffer = null;
+			}
+			else {
+				Plugin.Instance.LoggerInstance.LogWarning("No Command Buffer");
+			}
 		}
 	}
 }

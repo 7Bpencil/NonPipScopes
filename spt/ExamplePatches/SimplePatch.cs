@@ -194,8 +194,39 @@ namespace NonPipScopes.ExamplePatches {
 
             var pwa = player.ProceduralWeaponAnimation;
             var firearmController = player.HandsController as FirearmController;
-
             float baseFov = pwa.Single_2;
+
+            {
+                var cullingMask = camera.cullingMask;
+                var playerLayer = LayerMask.NameToLayer("Player");
+
+                if (Helpers.LayerMaskContains(cullingMask, playerLayer)) {
+                    camera.cullingMask = Helpers.RemoveLayer(cullingMask, playerLayer);
+                    camera.clearFlags = CameraClearFlags.SolidColor;
+                    camera.depth = 0;
+
+                    var worldCameraGO = new GameObject("WorldCamera", typeof(Camera));
+
+                    var worldCamera = worldCameraGO.GetComponent<Camera>();
+                    worldCamera.cullingMask = Helpers.AddLayer(0, playerLayer);
+                    worldCamera.clearFlags = CameraClearFlags.Nothing;
+                    worldCamera.depth = 1;
+
+                    worldCamera.allowMSAA = camera.allowMSAA;
+                    worldCamera.nearClipPlane = camera.nearClipPlane;
+                    worldCamera.fieldOfView = baseFov;
+                    worldCamera.depthTextureMode = camera.depthTextureMode;
+                    worldCamera.eventMask = camera.eventMask;
+
+                    var worldCameraTrasform = worldCameraGO.transform;
+                    worldCameraTrasform.SetParent(camera.transform);
+                    worldCameraTrasform.localPosition = Vector3.zero;
+                    worldCameraTrasform.localRotation = Quaternion.identity;
+
+                    Plugin.Instance.WorldCamera = worldCamera;
+                }
+            }
+
             float zoom = 1f;
 
             if (firearmController
@@ -258,41 +289,9 @@ namespace NonPipScopes.ExamplePatches {
                 ResultFOV = resultFov,
             });
 
-            CameraClass.Instance.SetFov(baseFov, 1f, !pwa.IsAiming);
+            CameraClass.Instance.SetFov(resultFov, 1f, !pwa.IsAiming);
             player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
             player.SetCompensationScale(false);
-
-            var cullingMask = camera.cullingMask;
-            var playerLayer = LayerMask.NameToLayer("Player");
-            var onlyPlayerLayerMask = Helpers.AddLayer(0, playerLayer);
-
-            if (cullingMask != onlyPlayerLayerMask) {
-                var clearFlags = camera.clearFlags;
-
-                camera.cullingMask = onlyPlayerLayerMask;
-                camera.clearFlags = CameraClearFlags.Nothing;
-
-                var worldCameraGO = new GameObject("WorldCamera", typeof(Camera));
-
-                var worldCamera = worldCameraGO.GetComponent<Camera>();
-                worldCamera.allowMSAA = camera.allowMSAA;
-                worldCamera.cullingMask = Helpers.RemoveLayer(cullingMask, playerLayer);
-                worldCamera.nearClipPlane = camera.nearClipPlane;
-                worldCamera.fieldOfView = baseFov;
-                worldCamera.depth = camera.depth - 1;
-                worldCamera.clearFlags = clearFlags;
-                worldCamera.depthTextureMode = camera.depthTextureMode;
-                worldCamera.eventMask = camera.eventMask;
-
-                var worldCameraTrasform = worldCameraGO.transform;
-                worldCameraTrasform.SetParent(camera.transform);
-                worldCameraTrasform.localPosition = Vector3.zero;
-                worldCameraTrasform.localRotation = Quaternion.identity;
-
-                Plugin.Instance.WorldCamera = worldCamera;
-            }
-
-            Plugin.Instance.ChangeWorldCameraFov(resultFov, 1);
         }
     }
 
