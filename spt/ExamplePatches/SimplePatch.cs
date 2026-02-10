@@ -189,7 +189,8 @@ namespace NonPipScopes.ExamplePatches {
 
         public static void ChangeMainCamFOV(Player player)
         {
-            var fovManager = Plugin.Instance.FovManager;
+            var plugin = Plugin.Instance;
+            var fovManager = plugin.FovManager;
             var camera = CameraClass.Instance.Camera;
 
             var pwa = player.ProceduralWeaponAnimation;
@@ -197,6 +198,20 @@ namespace NonPipScopes.ExamplePatches {
 
             float baseFov = pwa.Single_2;
             float zoom = 1f;
+
+            var cullingMask = camera.cullingMask;
+            var playerLayer = LayerMask.NameToLayer("Player");
+            if (Helpers.LayerMaskContains(cullingMask, playerLayer)) {
+                camera.cullingMask = Helpers.RemoveLayer(cullingMask, playerLayer);
+            }
+
+            var playerGO = player.gameObject;
+            if (!playerGO.TryGetComponent<CustomPlayerRenderer>(out var playerRenderer))
+            {
+                plugin.LoggerInstance.LogWarning("setup CustomPlayerRenderer");
+                playerRenderer = playerGO.AddComponent<CustomPlayerRenderer>();
+                playerRenderer.Init(player);
+            }
 
             if (firearmController
                 && pwa.PointOfView == EPointOfView.FirstPerson
@@ -223,20 +238,19 @@ namespace NonPipScopes.ExamplePatches {
                     var zooms = assaultScope.Zooms[scopeIndex];
                     zoom = zooms[scopeModeIndex];
 
-                    // var weaponRoot = firearmController.ControllerGameObject;
-                    // var handsRoot = player.PlayerBody.BodySkins[EBodyModelPart.Hands];
-
                     var opticCamera = CameraClass.Instance.OpticCameraManager.Camera;
                     opticCamera.gameObject.SetActive(false);
+
+                    playerRenderer.SwitchRenderTime();
 
                     var scope = pwa.CurrentScope.ScopePrefabCache;
                     var opticSight = scope.CurrentModOpticSight;
                     var backLensTransform = opticSight.transform.FindChild("backLens");
                     var backLensMaskTransform = opticSight.transform.FindChild("backLensMask");
                     if (backLensTransform && !backLensMaskTransform) {
-                        var backLensMask = new GameObject("backLensMask", typeof(MeshFilter), typeof(MeshRenderer), typeof(BackLensMask));
-                        backLensMask.GetComponent<BackLensMask>().Init(backLensTransform);
-                        backLensTransform.gameObject.SetActive(false);
+                        // var backLensMask = new GameObject("backLensMask", typeof(MeshFilter), typeof(MeshRenderer), typeof(BackLensMask));
+                        // backLensMask.GetComponent<BackLensMask>().Init(backLensTransform);
+                        // backLensTransform.gameObject.SetActive(false);
                     }
 
                     Logger.LogWarning($"AssaultScope zoom: {zoom}");
@@ -258,41 +272,9 @@ namespace NonPipScopes.ExamplePatches {
                 ResultFOV = resultFov,
             });
 
-            CameraClass.Instance.SetFov(baseFov, 1f, !pwa.IsAiming);
+            CameraClass.Instance.SetFov(resultFov, 1f, !pwa.IsAiming);
             player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
             player.SetCompensationScale(false);
-
-            var cullingMask = camera.cullingMask;
-            var playerLayer = LayerMask.NameToLayer("Player");
-            var onlyPlayerLayerMask = Helpers.AddLayer(0, playerLayer);
-
-            if (cullingMask != onlyPlayerLayerMask) {
-                var clearFlags = camera.clearFlags;
-
-                camera.cullingMask = onlyPlayerLayerMask;
-                camera.clearFlags = CameraClearFlags.Nothing;
-
-                var worldCameraGO = new GameObject("WorldCamera", typeof(Camera));
-
-                var worldCamera = worldCameraGO.GetComponent<Camera>();
-                worldCamera.allowMSAA = camera.allowMSAA;
-                worldCamera.cullingMask = Helpers.RemoveLayer(cullingMask, playerLayer);
-                worldCamera.nearClipPlane = camera.nearClipPlane;
-                worldCamera.fieldOfView = baseFov;
-                worldCamera.depth = camera.depth - 1;
-                worldCamera.clearFlags = clearFlags;
-                worldCamera.depthTextureMode = camera.depthTextureMode;
-                worldCamera.eventMask = camera.eventMask;
-
-                var worldCameraTrasform = worldCameraGO.transform;
-                worldCameraTrasform.SetParent(camera.transform);
-                worldCameraTrasform.localPosition = Vector3.zero;
-                worldCameraTrasform.localRotation = Quaternion.identity;
-
-                Plugin.Instance.WorldCamera = worldCamera;
-            }
-
-            Plugin.Instance.ChangeWorldCameraFov(resultFov, 1);
         }
     }
 
