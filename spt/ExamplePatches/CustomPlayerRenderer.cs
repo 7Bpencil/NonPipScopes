@@ -8,7 +8,8 @@ namespace NonPipScopes.ExamplePatches
 {
 	public class CustomPlayerRenderer : MonoBehaviour
 	{
-		private CameraEvent _renderTime;
+		private CameraEvent[] _cameraRenderTimes;
+		private LightEvent[] _lightRenderTimes;
 		private CommandBuffer _commandBuffer;
 		private Player _player;
 
@@ -46,13 +47,31 @@ namespace NonPipScopes.ExamplePatches
 			// BeforeForwardAlpha
 			// BeforeHaloAndLensFlares
 
-			_renderTime = CameraEvent.AfterHaloAndLensFlares;
+			_cameraRenderTimes =
+			[
+				CameraEvent.BeforeGBuffer,
+			];
+			_lightRenderTimes =
+			[
+				LightEvent.BeforeShadowMap,
+			];
 			_commandBuffer = new CommandBuffer();
 			_commandBuffer.name = "CustomPlayerRenderer";
 			_player = player;
 
 			var camera = CameraClass.Instance.Camera;
-			camera.AddCommandBuffer(_renderTime, _commandBuffer);
+			foreach (var renderTime in _cameraRenderTimes)
+			{
+				camera.AddCommandBuffer(renderTime, _commandBuffer);
+			}
+			var light = RenderSettings.sun;
+			if (light)
+			{
+				foreach (var renderTime in _lightRenderTimes)
+				{
+					light.AddCommandBuffer(renderTime, _commandBuffer);
+				}
+			}
 			Camera.onPreCull += FillBuffers;
 		}
 
@@ -149,8 +168,13 @@ namespace NonPipScopes.ExamplePatches
 							continue;
 						}
 
+						// TODO we also need prevLocalToWorldMatrix
+						// var matrix = meshRenderer.localToWorldMatrix;
+						// var meshFilter = meshRenderer.GetComponent<MeshFilter>();
 						for (var i = 0; i < materials.Length; i++)
 						{
+							// var rp = new RenderParams(materials[i]);
+							// Graphics.RenderMesh(rp, meshFilter.mesh, i, matrix);
 							_commandBuffer.DrawRenderer(meshRenderer, materials[i], i);
 						}
 					}
@@ -175,8 +199,19 @@ namespace NonPipScopes.ExamplePatches
 			var camera = CameraClass.Instance.Camera;
 			if (camera)
 			{
-				camera.RemoveCommandBuffer(_renderTime, _commandBuffer);
+				foreach (var renderTime in _cameraRenderTimes)
+				{
+					camera.RemoveCommandBuffer(renderTime, _commandBuffer);
+				}
 				Camera.onPreCull -= FillBuffers;
+			}
+			var light = RenderSettings.sun;
+			if (light)
+			{
+				foreach (var renderTime in _lightRenderTimes)
+				{
+					light.RemoveCommandBuffer(renderTime, _commandBuffer);
+				}
 			}
 			if (_commandBuffer != null)
 			{
