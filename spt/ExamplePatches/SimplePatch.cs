@@ -140,7 +140,7 @@ namespace NonPipScopes.ExamplePatches {
         protected override MethodBase GetTargetMethod()
         {
             _ribcageScaleCompensated = new TypedFieldInfo<Player, float>("_ribcageScaleCompensated");
-            return typeof(Player).GetMethod("CalculateScaleValueByFov");
+            return AccessTools.Method(typeof(Player), nameof(Player.CalculateScaleValueByFov));
         }
 
         [PatchPrefix]
@@ -169,7 +169,7 @@ namespace NonPipScopes.ExamplePatches {
         {
             _playerField = new TypedFieldInfo<FirearmController, Player>("_player");
             _fcField = new TypedFieldInfo<ProceduralWeaponAnimation, FirearmController>("_firearmController");
-            return typeof(EFT.Animations.ProceduralWeaponAnimation).GetMethod("method_23", BindingFlags.Instance | BindingFlags.Public);
+            return AccessTools.Method(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.method_23));
         }
 
         [PatchPostfix]
@@ -282,7 +282,7 @@ namespace NonPipScopes.ExamplePatches {
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(OpticSight).GetMethod("LensFade", BindingFlags.Instance | BindingFlags.Public);
+            return AccessTools.Method(typeof(OpticSight), nameof(OpticSight.LensFade));
         }
 
         [PatchPrefix]
