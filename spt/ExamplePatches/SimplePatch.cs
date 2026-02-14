@@ -212,6 +212,7 @@ namespace NonPipScopes.ExamplePatches {
                 playerRenderer = playerGO.AddComponent<CustomPlayerRenderer>();
                 playerRenderer.Init(player);
             }
+            playerRenderer.ClearBackLensMask();
 
             if (firearmController
                 && pwa.PointOfView == EPointOfView.FirstPerson
@@ -238,8 +239,55 @@ namespace NonPipScopes.ExamplePatches {
                     var zooms = assaultScope.Zooms[scopeIndex];
                     zoom = zooms[scopeModeIndex];
 
+                    // TODO disable camera
                     var opticCamera = CameraClass.Instance.OpticCameraManager.Camera;
-                    opticCamera.gameObject.SetActive(false);
+                    // opticCamera.fieldOfView = baseFov;
+                    opticCamera.cullingMask = 0;
+                    // opticCamera.gameObject.SetActive(false);
+
+                    // var layers = new List<string>()
+                    // {
+                    //     "Default",
+                    //     "TransparentFX",
+                    //     "Ignore Raycast",
+                    //     "",
+                    //     "Water",
+                    //     "UI",
+                    //     "",
+                    //     "",
+                    //     "Player",
+                    //     "DoorLowPolyCollider",
+                    //     "PlayerCollisionTest",
+                    //     "Terrain",
+                    //     "HighPolyCollider",
+                    //     "Triggers",
+                    //     "DisablerCullingObject",
+                    //     "Loot",
+                    //     "HitCollider",
+                    //     "PlayerRenderers",
+                    //     "LowPolyCollider",
+                    //     "Weapon Preview",
+                    //     "Shells",
+                    //     "CullingMask",
+                    //     "Interactive",
+                    //     "Deadbody",
+                    //     "RainDrops",
+                    //     "Menu Environment",
+                    //     "Foliage",
+                    //     "PlayerSpiritAura",
+                    //     "Sky",
+                    //     "LevelBorder",
+                    //     "TransparentCollider",
+                    //     "Grass",
+                    // }
+
+                    // var layers = Helpers.GetAllLayers();
+                    // Logger.LogWarning("Layers start");
+                    // foreach (var layer in layers)
+                    // {
+                    //     Logger.LogWarning(layer);
+                    // }
+                    // Logger.LogWarning("Layers end");
 
                     playerRenderer.SwitchRenderTime();
 
@@ -248,9 +296,16 @@ namespace NonPipScopes.ExamplePatches {
                     var backLensTransform = opticSight.transform.FindChild("backLens");
                     var backLensMaskTransform = opticSight.transform.FindChild("backLensMask");
                     if (backLensTransform && !backLensMaskTransform) {
-                        // var backLensMask = new GameObject("backLensMask", typeof(MeshFilter), typeof(MeshRenderer), typeof(BackLensMask));
-                        // backLensMask.GetComponent<BackLensMask>().Init(backLensTransform);
-                        // backLensTransform.gameObject.SetActive(false);
+                        var backLensMaskGO = new GameObject("backLensMask", typeof(MeshFilter), typeof(MeshRenderer), typeof(BackLensMask));
+                        var backLensMask = backLensMaskGO.GetComponent<BackLensMask>();
+                        backLensMask.Init(backLensTransform);
+                        backLensTransform.gameObject.SetActive(false);
+                        playerRenderer.PushBackLensMask(backLensMask);
+                    }
+                    if (backLensMaskTransform)
+                    {
+                        var backLensMask = backLensMaskTransform.GetComponent<BackLensMask>();
+                        playerRenderer.PushBackLensMask(backLensMask);
                     }
 
                     Logger.LogWarning($"AssaultScope zoom: {zoom}");
@@ -304,4 +359,123 @@ namespace NonPipScopes.ExamplePatches {
             return true;
         }
     }
+
+    public class Patch_ScopeMaskRenderer_method_8 : ModulePatch
+    {
+    	private static readonly int int_1 = Shader.PropertyToID("_Color");
+    	private static readonly Color color_0 = Color.red;
+
+        private static TypedFieldInfo<ScopeMaskRenderer, Material> _material_0;
+
+        protected override MethodBase GetTargetMethod()
+        {
+            _material_0 = new TypedFieldInfo<ScopeMaskRenderer, Material>("material_0");
+            return AccessTools.Method(typeof(ScopeMaskRenderer), nameof(ScopeMaskRenderer.method_8));
+        }
+
+        [PatchPrefix]
+        private static bool PatchPrefix(ScopeMaskRenderer __instance, CommandBuffer buffer)
+        {
+            buffer.Clear();
+			// var plugin = Plugin.Instance;
+   //          var camera = CameraClass.Instance.Camera;
+
+   //          var material_0 = _material_0.Get(__instance);
+
+   //  		material_0.SetColor(int_1, color_0);
+   //  		var opticSight_ = __instance.OpticSight_0;
+   //  		var renderer = ((opticSight_ != null) ? opticSight_.LensRenderer : null);
+   //  		if (renderer != null)
+   //  		{
+   //  			if (plugin.FovManager.FovDataOption.Some(out var fovData))
+   //  			{
+   //                  plugin.LoggerInstance.LogWarning("render");
+   //  				var projOriginal = camera.projectionMatrix;
+   //  				var projNew = Matrix4x4.Perspective(fovData.BaseFOV, camera.aspect, camera.nearClipPlane, camera.farClipPlane);
+   //  				buffer.SetProjectionMatrix(projNew);
+   //      			buffer.DrawRenderer(renderer, material_0, 0, 0);
+   //  				buffer.SetProjectionMatrix(projOriginal);
+   //  			}
+   //  			else
+   //  			{
+   //      			buffer.DrawRenderer(renderer, material_0, 0, 0);
+   //  			}
+   //  		}
+
+			return false;
+        }
+    }
+
+    public class Patch_OpticRetrice_OnPreCull : ModulePatch
+    {
+		private static TypedFieldInfo<OpticRetrice, CommandBuffer> _commandBuffer_0;
+
+        protected override MethodBase GetTargetMethod()
+        {
+            _commandBuffer_0 = new TypedFieldInfo<OpticRetrice, CommandBuffer>("commandBuffer_0");
+            return AccessTools.Method(typeof(OpticRetrice), nameof(OpticRetrice.OnPreCull));
+        }
+
+        [PatchPrefix]
+        private static bool PatchPrefix(OpticRetrice __instance)
+        {
+            var commandBuffer_0 = _commandBuffer_0.Get(__instance);
+            commandBuffer_0.Clear();
+            return false;
+        }
+    }
+
+    public class Patch_OpticRetrice_method_0 : ModulePatch
+    {
+		private static TypedFieldInfo<OpticRetrice, CommandBuffer> _commandBuffer_0;
+		private static TypedFieldInfo<OpticRetrice, Camera> _camera_0;
+		private static TypedFieldInfo<OpticRetrice, CameraEvent> _cameraEvent;
+
+        protected override MethodBase GetTargetMethod()
+        {
+            _commandBuffer_0 = new TypedFieldInfo<OpticRetrice, CommandBuffer>("commandBuffer_0");
+            _camera_0 = new TypedFieldInfo<OpticRetrice, Camera>("camera_0");
+            _cameraEvent = new TypedFieldInfo<OpticRetrice, CameraEvent>("_cameraEvent");
+            return AccessTools.Method(typeof(OpticRetrice), nameof(OpticRetrice.method_0));
+        }
+
+        [PatchPostfix]
+        private static void PatchPostfix(OpticRetrice __instance)
+        {
+            var camera_0 = _camera_0.Get(__instance);
+            var cameraEvent = _cameraEvent.Get(__instance);
+            var commandBuffer_0 = _commandBuffer_0.Get(__instance);
+			camera_0.RemoveCommandBuffer(cameraEvent, commandBuffer_0);
+        }
+    }
+
+    public class Patch_GClass3982_method_6 : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(GClass3982), nameof(GClass3982.method_6));
+        }
+
+        [PatchPrefix]
+        private static bool PatchPrefix(GClass3982 __instance, bool add)
+        {
+            return false;
+        }
+    }
+
+    public class Patch_GClass3982_method_2 : ModulePatch
+    {
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(GClass3982), nameof(GClass3982.method_2));
+        }
+
+        [PatchPrefix]
+        private static bool PatchPrefix(GClass3982 __instance)
+        {
+    		__instance.CommandBuffer_0.Clear();
+            return false;
+        }
+    }
+
 }

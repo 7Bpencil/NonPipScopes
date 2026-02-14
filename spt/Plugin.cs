@@ -34,6 +34,11 @@ namespace NonPipScopes {
             new Patch_Player_CalculateScaleValueByFov().Enable();
             new Patch_PwaWeaponParamsPatch().Enable();
 			new Patch_OpticSight_LensFade().Enable();
+            // new Patch_ScopeMaskRenderer_method_8().Enable();
+            // new Patch_OpticRetrice_OnPreCull().Enable();
+            // new Patch_OpticRetrice_method_0().Enable();
+            // new Patch_GClass3982_method_6().Enable();
+            // new Patch_GClass3982_method_2().Enable();
         }
 
         private void Update() {
