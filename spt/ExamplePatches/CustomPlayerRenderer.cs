@@ -65,7 +65,7 @@ namespace NonPipScopes.ExamplePatches
 			];
 			_lightRenderTimes =
 			[
-				LightEvent.BeforeShadowMap,
+				// LightEvent.BeforeShadowMap,
 			];
 			_commandBuffer = new CommandBuffer();
 			_commandBuffer.name = "CustomPlayerRenderer";
@@ -74,18 +74,19 @@ namespace NonPipScopes.ExamplePatches
 			var camera = CameraClass.Instance.Camera;
 			foreach (var renderTime in _cameraRenderTimes)
 			{
-				// camera.AddCommandBuffer(renderTime, _commandBuffer);
+				camera.AddCommandBuffer(renderTime, _commandBuffer);
 			}
 			var light = RenderSettings.sun;
 			if (light)
 			{
 				foreach (var renderTime in _lightRenderTimes)
 				{
-					// light.AddCommandBuffer(renderTime, _commandBuffer);
+					light.AddCommandBuffer(renderTime, _commandBuffer);
 				}
 			}
-			Camera.onPreCull += PreCull;
-			Camera.onPreRender += PreRender;
+			Camera.onPreCull += FillBuffers;
+			// Camera.onPreCull += PreCull;
+			// Camera.onPreRender += PreRender;
 		}
 
 
@@ -118,19 +119,19 @@ namespace NonPipScopes.ExamplePatches
 			if (plugin.FovManager.FovDataOption.Some(out var fovData))
 			{
 				var proj = Matrix4x4.Perspective(fovData.BaseFOV, camera.aspect, camera.nearClipPlane, camera.farClipPlane);
-				// _commandBuffer.SetProjectionMatrix(proj);
+				_commandBuffer.SetProjectionMatrix(proj);
 			}
 
 			if (_backLensMaskOption.Some(out var backLensMask))
 			{
 				var meshRenderer = backLensMask.GetMeshRenderer();
-				// DrawRenderer(meshRenderer, logger);
+				DrawRenderer(meshRenderer, logger);
 			}
 
 	        var handsRoot = _player.PlayerBody.BodySkins[EBodyModelPart.Hands];
 	        var feetRoot = _player.PlayerBody.BodySkins[EBodyModelPart.Feet];
-			// DrawSkinnedMeshes(handsRoot);
-			// DrawSkinnedMeshes(feetRoot); // TODO feet meshes have LODs
+			DrawSkinnedMeshes(handsRoot);
+			DrawSkinnedMeshes(feetRoot); // TODO feet meshes have LODs
 
             var firearmController = _player.HandsController as FirearmController;
 			if (!firearmController)
@@ -163,7 +164,7 @@ namespace NonPipScopes.ExamplePatches
 
 				foreach (var meshRenderer in firstLOD.renderers)
 				{
-					// DrawRenderer(meshRenderer, logger);
+					DrawRenderer(meshRenderer, logger);
 				}
             }
 		}
@@ -355,17 +356,18 @@ namespace NonPipScopes.ExamplePatches
 			{
 				foreach (var renderTime in _cameraRenderTimes)
 				{
-					// camera.RemoveCommandBuffer(renderTime, _commandBuffer);
+					camera.RemoveCommandBuffer(renderTime, _commandBuffer);
 				}
-				Camera.onPreCull -= PreCull;
-				Camera.onPreRender -= PreRender;
+				Camera.onPreCull -= FillBuffers;
+				// Camera.onPreCull -= PreCull;
+				// Camera.onPreRender -= PreRender;
 			}
 			var light = RenderSettings.sun;
 			if (light)
 			{
 				foreach (var renderTime in _lightRenderTimes)
 				{
-					// light.RemoveCommandBuffer(renderTime, _commandBuffer);
+					light.RemoveCommandBuffer(renderTime, _commandBuffer);
 				}
 			}
 			if (_commandBuffer != null)

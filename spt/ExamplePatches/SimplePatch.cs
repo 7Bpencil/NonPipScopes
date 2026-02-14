@@ -243,7 +243,7 @@ namespace NonPipScopes.ExamplePatches {
                     var opticCamera = CameraClass.Instance.OpticCameraManager.Camera;
                     // opticCamera.fieldOfView = baseFov;
                     opticCamera.cullingMask = 0;
-                    // opticCamera.gameObject.SetActive(false);
+                    opticCamera.gameObject.SetActive(false);
 
                     // var layers = new List<string>()
                     // {
