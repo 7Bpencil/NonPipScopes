@@ -37,8 +37,8 @@ namespace NonPipScopes {
             OpticSightShader = bundle.LoadAsset<Shader>("Assets/NonPipScopes/ShadersDecompiled/OpticSight.shader");
 
             new Patch_Player_CalculateScaleValueByFov().Enable();
-   //          new Patch_PwaWeaponParamsPatch().Enable();
-			// new Patch_OpticSight_LensFade().Enable();
+            // new Patch_PwaWeaponParamsPatch().Enable();
+			new Patch_OpticSight_LensFade().Enable();
 			new Patch_PWA_method_0().Enable();
             new Patch_PWA_method_23().Enable();
             new Patch_Player_Look().Enable();

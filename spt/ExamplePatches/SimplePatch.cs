@@ -130,6 +130,27 @@ namespace NonPipScopes.ExamplePatches {
                 }
             }
         }
+
+		public static float CalculateFovZoomed(float fov, float zoom)
+		{
+            var fovRad = fov * Mathf.Deg2Rad;
+            var fovZoomedRad = 2 * Mathf.Atan2(Mathf.Tan(fovRad * 0.5f), zoom);
+            var fovZoomed = fovZoomedRad * Mathf.Rad2Deg;
+			return fovZoomed;
+		}
+
+		public static float CalculateZoomFromFov(float fov, float fovZoomed)
+		{
+            var fovRad = fov * Mathf.Deg2Rad;
+			var fovZoomedRad = fovZoomed * Mathf.Deg2Rad;
+			var zoom = Mathf.Tan(fovRad * 0.5f) / Mathf.Tan(fovZoomedRad * 0.5f);
+			return zoom;
+		}
+
+		// public static float CalculateRibcageScale(float zoom)
+		// {
+
+		// }
     }
 
     // changes "HUD FOV", or how the player model is rendered
@@ -146,7 +167,16 @@ namespace NonPipScopes.ExamplePatches {
         [PatchPrefix]
         public static bool Prefix(Player __instance, ref float fov)
         {
-            var scale = 1f;
+			var pwa = __instance.ProceduralWeaponAnimation;
+            var baseFov = pwa.Single_2;
+			var scale = 1f;
+
+			if (fov != baseFov)
+			{
+				// var zoom = Helpers.CalculateZoomFromFov(baseFov, fov);
+				// scale = 1f / (zoom * (1.6f / 4f));
+				// Logger.LogWarning($"Patch_Player_CalculateScaleValueByFov zoom: {zoom}");
+			}
 
             // var fovManager = Plugin.Instance.FovManager;
             // if (fovManager.FovDataOption.Some(out var fovData) && fovData.Zoom != 1f) {
@@ -162,20 +192,20 @@ namespace NonPipScopes.ExamplePatches {
     // reset camera zoom on weapon change and scope switch
     public class Patch_PwaWeaponParamsPatch : ModulePatch
     {
-        private static TypedFieldInfo<FirearmController, Player> _playerField;
-        private static TypedFieldInfo<ProceduralWeaponAnimation, FirearmController> _fcField;
+        private static Proxy_ProceduralWeaponAnimation __instance__ = new();
+        private static TypedFieldInfo<FirearmController, Player> _playerField = new("_player");
 
         protected override MethodBase GetTargetMethod()
         {
-            _playerField = new TypedFieldInfo<FirearmController, Player>("_player");
-            _fcField = new TypedFieldInfo<ProceduralWeaponAnimation, FirearmController>("_firearmController");
             return AccessTools.Method(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.method_23));
         }
 
         [PatchPostfix]
-        private static void PatchPostfix(ref EFT.Animations.ProceduralWeaponAnimation __instance)
+        private static void PatchPostfix(ref ProceduralWeaponAnimation __instance)
         {
-            var firearmController = _fcField.Get(__instance);
+			__instance__.__instance = __instance;
+
+            var firearmController = __instance__._firearmController;
             if (!firearmController) {
                 return;
             }
@@ -185,6 +215,8 @@ namespace NonPipScopes.ExamplePatches {
             {
                 ChangeMainCamFOV(player);
             }
+
+			__instance__.__instance = null;
         }
 
         public static void ChangeMainCamFOV(Player player)
@@ -258,10 +290,62 @@ namespace NonPipScopes.ExamplePatches {
                 ResultFOV = resultFov,
             });
 
-            CameraClass.Instance.SetFov(resultFov, 1f);
+            // CameraClass.Instance.SetFov(resultFov, 1f);
             // player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
             // player.SetCompensationScale(false);
         }
+
+		public static (float fov, float ribcageScale) CalculateTargetCamera(Player player, bool usesWeapon)
+		{
+			var pwa = player.ProceduralWeaponAnimation;
+            var baseFov = pwa.Single_2;
+			if (!usesWeapon)
+			{
+				return (baseFov, 1f);
+			}
+
+            var firearmController = player.HandsController as FirearmController;
+			if (!firearmController)
+			{
+				return (baseFov, 1f);
+			}
+
+            var zoom = 1f;
+            var sight = pwa.CurrentAimingMod;
+            var data = sight.AdjustableOpticData;
+            var scopeIndex = sight.SelectedScope;
+            var scopeModeIndex = sight.SelectedScopeMode;
+
+            if (data is CollimatorTemplateClass) {
+                Logger.LogWarning($"CollimatorTemplateClass");
+            }
+            if (data is CompactCollimatorTemplateClass) {
+                Logger.LogWarning($"CompactCollimator");
+            }
+            if (data is OpticScopeTemplateClass opticScope) {
+                // var zooms = opticScope.Zooms[scopeIndex];
+                // zoom = zooms[scopeModeIndex];
+                Logger.LogWarning($"OpticScope");
+            }
+            if (data is AssaultScopeTemplateClass assaultScope) {
+                var zooms = assaultScope.Zooms[scopeIndex];
+                zoom = zooms[scopeModeIndex];
+                Logger.LogWarning($"AssaultScope zoom: {zoom}");
+            }
+
+			if (zoom == 1f)
+			{
+				return (baseFov, 1f);
+			}
+			else
+			{
+				var fovZoomed = Helpers.CalculateFovZoomed(baseFov, zoom);
+				// 4x -> 1.6
+				// 6x -> 2.1
+				return (fovZoomed, zoom * 1.6f / 4f);
+			}
+		}
+
     }
 
     public class Patch_OpticSight_LensFade : ModulePatch
@@ -293,12 +377,14 @@ namespace NonPipScopes.ExamplePatches {
 
     public class Proxy_ProceduralWeaponAnimation
     {
+        private static TypedFieldInfo<ProceduralWeaponAnimation, FirearmController> __firearmController = new("_firearmController");
         private static TypedFieldInfo<ProceduralWeaponAnimation, GInterface200> __firearmAnimationData = new("_firearmAnimationData");
         private static TypedFieldInfo<ProceduralWeaponAnimation, bool> __isAiming = new("_isAiming");
         private static TypedFieldInfo<ProceduralWeaponAnimation, int> __pose = new("_pose");
 
         public ProceduralWeaponAnimation __instance;
 
+        public FirearmController _firearmController { get { return __firearmController.Get(__instance); } set { __firearmController.Set(__instance, value); } }
         public GInterface200 _firearmAnimationData { get { return __firearmAnimationData.Get(__instance); } set { __firearmAnimationData.Set(__instance, value); } }
         public bool _isAiming { get { return __isAiming.Get(__instance); } set { __isAiming.Set(__instance, value); } }
         public int _pose { get { return __pose.Get(__instance); } set { __pose.Set(__instance, value); } }
@@ -327,7 +413,9 @@ namespace NonPipScopes.ExamplePatches {
 					{
 						// num = (__instance.CurrentScope.IsOptic ? 35f : (__instance.Single_2 - 15f));
 					}
+					// TODO when is this called?
 					CameraClass.Instance.SetFov(num, 1f, !__instance__._isAiming);
+					Logger.LogWarning($"Patch_PWA_method_0: _isAiming: {__instance__._isAiming}, fov: {num}");
 				}
 				__instance.method_1();
 				return false;
@@ -362,7 +450,14 @@ namespace NonPipScopes.ExamplePatches {
                     float num = __instance.Single_2;
 					if (__instance__._firearmAnimationData != null && !__instance__._firearmAnimationData.MouseLookControl)
 					{
+						var player = new TypedFieldInfo<FirearmController, Player>("_player").Get(__instance__._firearmController);
+						(num, var ribcageScale) = Patch_PwaWeaponParamsPatch.CalculateTargetCamera(player, __instance__._isAiming);
 						CameraClass.Instance.SetFov(num, 1f, !__instance__._isAiming);
+						player.RibcageScaleCurrentTarget = ribcageScale;
+						// player.RibcageScaleCurrent = ribcageScale;
+						// player.CalculateScaleValueByFov(num);
+						// player.SetCompensationScale(false);
+						Logger.LogWarning($"Patch_PWA_method_23: _isAiming: {__instance__._isAiming}: fov: {num}");
 					}
 				}
 				__instance.method_1();
@@ -431,7 +526,13 @@ namespace NonPipScopes.ExamplePatches {
 					int value = Singleton<SharedGameSettingsClass>.Instance.Game.Settings.FieldOfView.Value;
 					// float num = ((!__instance__._mouseLookControl) ? (__instance.ProceduralWeaponAnimation.CurrentScope.IsOptic ? 35f : ((float)value - 15f)) : ((float)value));
 					float num = value;
+					(num, var ribcageScale) = Patch_PwaWeaponParamsPatch.CalculateTargetCamera(__instance, !__instance__._mouseLookControl);
 					CameraClass.Instance.SetFov(num, 1f, true);
+					__instance.RibcageScaleCurrentTarget = ribcageScale;
+					// __instance.RibcageScaleCurrent = ribcageScale;
+					// __instance.CalculateScaleValueByFov(num);
+					// __instance.SetCompensationScale(false);
+					Logger.LogWarning($"Patch_Player_Look: _mouseLookControl: {__instance__._mouseLookControl}: fov: {num}");
 				}
 				vector *= instance.MOUSE_LOOK_LIMIT_IN_AIMING_COEF;
 			}
