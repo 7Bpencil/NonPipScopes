@@ -8,22 +8,27 @@ using UnityEngine.Rendering;
 using NonPipScopes.ExamplePatches;
 
 namespace NonPipScopes {
+	public struct FovData {
+		public float BaseFOV;
+		public float Zoom;
+		public float ResultFOV;
+	}
+
     [BepInPlugin("7Bpencil.NonPipScopes", "NonPipScopes", "1.0.0")]
     public class Plugin : BaseUnityPlugin {
         public static Plugin Instance;
 
 		public ManualLogSource LoggerInstance;
-        public FovManager FovManager;
     	public Shader DepthOnlyShader;
     	public Shader OpticSightShader;
 		public Coroutine ChangeFovCoroutine;
 		public Camera WorldCamera;
+		public Option<FovData> FovDataOption;
 
         private void Awake() {
             Instance = this;
 
 			LoggerInstance = Logger;
-            FovManager = new FovManager();
 
             var assemblyDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
 			var bundlePath = Path.Combine(assemblyDir, "assets", "bundles", "non_pip_scopes");
@@ -40,7 +45,7 @@ namespace NonPipScopes {
         }
 
         private void Update() {
-            FovManager.Run();
+            // FovManager.Run();
         }
 
         public void ChangeWorldCameraFov(float targetFov, float time) {

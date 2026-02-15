@@ -189,7 +189,7 @@ namespace NonPipScopes.ExamplePatches {
 
         public static void ChangeMainCamFOV(Player player)
         {
-            var fovManager = Plugin.Instance.FovManager;
+            var plugin = Plugin.Instance;
             var camera = CameraClass.Instance.Camera;
 
             var pwa = player.ProceduralWeaponAnimation;
@@ -252,7 +252,7 @@ namespace NonPipScopes.ExamplePatches {
                 resultFov = resultFovRad * Mathf.Rad2Deg;
             }
 
-            fovManager.FovDataOption = new Option<FovData>(new FovData() {
+            plugin.FovDataOption = new Option<FovData>(new FovData() {
                 BaseFOV = baseFov,
                 Zoom = zoom,
                 ResultFOV = resultFov,
