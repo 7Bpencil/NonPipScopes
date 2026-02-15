@@ -116,7 +116,7 @@ namespace NonPipScopes.ExamplePatches
 			_commandBuffer.Clear();
 
 			// TODO work on lighting/shadows
-			if (plugin.FovManager.FovDataOption.Some(out var fovData))
+			if (plugin.FovDataOption.Some(out var fovData))
 			{
 				var proj = Matrix4x4.Perspective(fovData.BaseFOV, camera.aspect, camera.nearClipPlane, camera.farClipPlane);
 				_commandBuffer.SetProjectionMatrix(proj);
