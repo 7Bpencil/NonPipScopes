@@ -140,7 +140,7 @@ namespace NonPipScopes.ExamplePatches {
         protected override MethodBase GetTargetMethod()
         {
             _ribcageScaleCompensated = new TypedFieldInfo<Player, float>("_ribcageScaleCompensated");
-            return typeof(Player).GetMethod("CalculateScaleValueByFov");
+            return AccessTools.Method(typeof(Player), nameof(Player.CalculateScaleValueByFov));
         }
 
         [PatchPrefix]
@@ -148,10 +148,10 @@ namespace NonPipScopes.ExamplePatches {
         {
             var scale = 1f;
 
-            var fovManager = Plugin.Instance.FovManager;
-            if (fovManager.FovDataOption.Some(out var fovData) && fovData.Zoom != 1f) {
-                // scale = fovData.Zoom;
-            }
+            // var fovManager = Plugin.Instance.FovManager;
+            // if (fovManager.FovDataOption.Some(out var fovData) && fovData.Zoom != 1f) {
+            //     scale = fovData.Zoom;
+            // }
 
             _ribcageScaleCompensated.Set(__instance, scale);
 
@@ -169,7 +169,7 @@ namespace NonPipScopes.ExamplePatches {
         {
             _playerField = new TypedFieldInfo<FirearmController, Player>("_player");
             _fcField = new TypedFieldInfo<ProceduralWeaponAnimation, FirearmController>("_firearmController");
-            return typeof(EFT.Animations.ProceduralWeaponAnimation).GetMethod("method_23", BindingFlags.Instance | BindingFlags.Public);
+            return AccessTools.Method(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.method_23));
         }
 
         [PatchPostfix]
@@ -258,41 +258,9 @@ namespace NonPipScopes.ExamplePatches {
                 ResultFOV = resultFov,
             });
 
-            CameraClass.Instance.SetFov(baseFov, 1f, !pwa.IsAiming);
-            player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
-            player.SetCompensationScale(false);
-
-            var cullingMask = camera.cullingMask;
-            var playerLayer = LayerMask.NameToLayer("Player");
-            var onlyPlayerLayerMask = Helpers.AddLayer(0, playerLayer);
-
-            if (cullingMask != onlyPlayerLayerMask) {
-                var clearFlags = camera.clearFlags;
-
-                camera.cullingMask = onlyPlayerLayerMask;
-                camera.clearFlags = CameraClearFlags.Nothing;
-
-                var worldCameraGO = new GameObject("WorldCamera", typeof(Camera));
-
-                var worldCamera = worldCameraGO.GetComponent<Camera>();
-                worldCamera.allowMSAA = camera.allowMSAA;
-                worldCamera.cullingMask = Helpers.RemoveLayer(cullingMask, playerLayer);
-                worldCamera.nearClipPlane = camera.nearClipPlane;
-                worldCamera.fieldOfView = baseFov;
-                worldCamera.depth = camera.depth - 1;
-                worldCamera.clearFlags = clearFlags;
-                worldCamera.depthTextureMode = camera.depthTextureMode;
-                worldCamera.eventMask = camera.eventMask;
-
-                var worldCameraTrasform = worldCameraGO.transform;
-                worldCameraTrasform.SetParent(camera.transform);
-                worldCameraTrasform.localPosition = Vector3.zero;
-                worldCameraTrasform.localRotation = Quaternion.identity;
-
-                Plugin.Instance.WorldCamera = worldCamera;
-            }
-
-            Plugin.Instance.ChangeWorldCameraFov(resultFov, 1);
+            CameraClass.Instance.SetFov(resultFov, 1f);
+            // player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
+            // player.SetCompensationScale(false);
         }
     }
 
@@ -300,7 +268,7 @@ namespace NonPipScopes.ExamplePatches {
     {
         protected override MethodBase GetTargetMethod()
         {
-            return typeof(OpticSight).GetMethod("LensFade", BindingFlags.Instance | BindingFlags.Public);
+            return AccessTools.Method(typeof(OpticSight), nameof(OpticSight.LensFade));
         }
 
         [PatchPrefix]
@@ -320,6 +288,214 @@ namespace NonPipScopes.ExamplePatches {
             }
 
             return true;
+        }
+    }
+
+    public class Proxy_ProceduralWeaponAnimation
+    {
+        private static TypedFieldInfo<ProceduralWeaponAnimation, GInterface200> __firearmAnimationData = new("_firearmAnimationData");
+        private static TypedFieldInfo<ProceduralWeaponAnimation, bool> __isAiming = new("_isAiming");
+        private static TypedFieldInfo<ProceduralWeaponAnimation, int> __pose = new("_pose");
+
+        public ProceduralWeaponAnimation __instance;
+
+        public GInterface200 _firearmAnimationData { get { return __firearmAnimationData.Get(__instance); } set { __firearmAnimationData.Set(__instance, value); } }
+        public bool _isAiming { get { return __isAiming.Get(__instance); } set { __isAiming.Set(__instance, value); } }
+        public int _pose { get { return __pose.Get(__instance); } set { __pose.Set(__instance, value); } }
+    }
+
+    public class Patch_PWA_method_0 : ModulePatch
+    {
+        private static Proxy_ProceduralWeaponAnimation __instance__ = new();
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.method_0));
+        }
+
+        [PatchPrefix]
+        private static bool PatchPrefix(ProceduralWeaponAnimation __instance, int fov)
+        {
+            __instance__.__instance = __instance;
+
+			if (__instance.PointOfView == EPointOfView.FirstPerson && __instance__._firearmAnimationData != null)
+			{
+				if (__instance.AimIndex < __instance.ScopeAimTransforms.Count && !__instance__._firearmAnimationData.MouseLookControl)
+				{
+					float num = __instance.Single_2;
+					if (__instance.IsAiming)
+					{
+						// num = (__instance.CurrentScope.IsOptic ? 35f : (__instance.Single_2 - 15f));
+					}
+					CameraClass.Instance.SetFov(num, 1f, !__instance__._isAiming);
+				}
+				__instance.method_1();
+				return false;
+			}
+
+            __instance__.__instance = null;
+            return false;
+        }
+    }
+
+    public class Patch_PWA_method_23 : ModulePatch
+    {
+        private static Proxy_ProceduralWeaponAnimation __instance__ = new();
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(ProceduralWeaponAnimation), nameof(ProceduralWeaponAnimation.method_23));
+        }
+
+        [PatchPrefix]
+        private static bool PatchPrefix(ProceduralWeaponAnimation __instance, bool forced = false)
+        {
+            __instance__.__instance = __instance;
+
+			__instance.UpdateTacticalReload();
+			__instance.method_17();
+			if (__instance.FirstPersonPointOfView)
+			{
+				if (!__instance.Sprint && __instance.AimIndex < __instance.ScopeAimTransforms.Count)
+				{
+					// float num = (__instance.IsAiming ? (__instance.CurrentScope.IsOptic ? 35f : (__instance.Single_2 - 15f)) : __instance.Single_2);
+                    float num = __instance.Single_2;
+					if (__instance__._firearmAnimationData != null && !__instance__._firearmAnimationData.MouseLookControl)
+					{
+						CameraClass.Instance.SetFov(num, 1f, !__instance__._isAiming);
+					}
+				}
+				__instance.method_1();
+			}
+			__instance.Shootingg.Pose = __instance.Pose;
+			__instance.Shootingg.CurrentRecoilEffect.HandRotationRecoilEffect.Intensity = __instance.IntensityByAiming;
+			__instance.Breath.Intensity = __instance.IntensityByPoseLevel * __instance.IntensityByAiming;
+			__instance.UpdateSwayFactors();
+			__instance.Breath.IsAiming = __instance.IsAiming;
+			__instance.HandShakeEffector.IsAiming = __instance.IsAiming;
+			__instance.HandsContainer.HandsRotation.InputIntensity = (__instance.HandsContainer.HandsPosition.InputIntensity = __instance.IntensityByAiming * __instance.IntensityByAiming);
+			__instance.TurnAway.IsInPronePose = __instance__._pose == 0;
+			__instance.Walk.AdjustPose();
+
+            __instance__.__instance = null;
+            return false;
+        }
+    }
+
+    public class Proxy_Player
+    {
+        private TypedFieldInfo<Player, bool> __cachedMouseLookControl = new("_cachedMouseLookControl");
+        private TypedFieldInfo<Player, bool> __mouseLookControl = new("_mouseLookControl");
+        private TypedFieldInfo<Player, float> __horizontal = new("_horizontal");
+        private TypedFieldInfo<Player, float> __vertical = new("_vertical");
+        private TypedFieldInfo<Player, bool> __setResetedLookNextFrame = new("_setResetedLookNextFrame");
+        private TypedFieldInfo<Player, bool> __isResettingLook = new("_isResettingLook");
+        private TypedFieldInfo<Player, bool> __resetLook = new("_resetLook");
+        private TypedFieldInfo<Player, bool> __isLooking = new("_isLooking");
+
+        public Player __instance;
+
+        public bool _cachedMouseLookControl { get { return __cachedMouseLookControl.Get(__instance); } set { __cachedMouseLookControl.Set(__instance, value); } }
+        public bool _mouseLookControl { get { return __mouseLookControl.Get(__instance); } set { __mouseLookControl.Set(__instance, value); } }
+        public float _horizontal { get { return __horizontal.Get(__instance); } set { __horizontal.Set(__instance, value); } }
+        public float _vertical { get { return __vertical.Get(__instance); } set { __vertical.Set(__instance, value); } }
+        public bool _setResetedLookNextFrame { get { return __setResetedLookNextFrame.Get(__instance); } set { __setResetedLookNextFrame.Set(__instance, value); } }
+        public bool _isResettingLook { get { return __isResettingLook.Get(__instance); } set { __isResettingLook.Set(__instance, value); } }
+        public bool _resetLook { get { return __resetLook.Get(__instance); } set { __resetLook.Set(__instance, value); } }
+        public bool _isLooking { get { return __isLooking.Get(__instance); } set { __isLooking.Set(__instance, value); } }
+    }
+
+    public class Patch_Player_Look : ModulePatch
+    {
+        private static Proxy_Player __instance__ = new();
+
+        protected override MethodBase GetTargetMethod()
+        {
+            return AccessTools.Method(typeof(Player), nameof(Player.Look));
+        }
+
+        [PatchPrefix]
+        private static bool PatchPrefix(Player __instance, float deltaLookY, float deltaLookX, bool withReturn = true)
+        {
+            __instance__.__instance = __instance;
+
+			bool flag = __instance.HandsController != null && __instance.HandsController.IsAiming && !__instance.IsAI;
+			EFTHardSettings instance = EFTHardSettings.Instance;
+			Vector2 vector = instance.MOUSE_LOOK_HORIZONTAL_LIMIT;
+			Vector2 mouse_LOOK_VERTICAL_LIMIT = instance.MOUSE_LOOK_VERTICAL_LIMIT;
+			if (flag)
+			{
+				if (__instance__._cachedMouseLookControl != __instance__._mouseLookControl)
+				{
+					__instance__._cachedMouseLookControl = __instance__._mouseLookControl;
+					int value = Singleton<SharedGameSettingsClass>.Instance.Game.Settings.FieldOfView.Value;
+					// float num = ((!__instance__._mouseLookControl) ? (__instance.ProceduralWeaponAnimation.CurrentScope.IsOptic ? 35f : ((float)value - 15f)) : ((float)value));
+					float num = value;
+					CameraClass.Instance.SetFov(num, 1f, true);
+				}
+				vector *= instance.MOUSE_LOOK_LIMIT_IN_AIMING_COEF;
+			}
+			Vector3 eulerAngles = __instance.ProceduralWeaponAnimation.HandsContainer.CameraTransform.eulerAngles;
+			if (eulerAngles.x >= 50f && eulerAngles.x <= 90f && __instance.MovementContext.IsSprintEnabled)
+			{
+				mouse_LOOK_VERTICAL_LIMIT.y = 0f;
+			}
+			__instance__._horizontal = Mathf.Clamp(__instance__._horizontal - deltaLookY, vector.x, vector.y);
+			__instance__._vertical = Mathf.Clamp(__instance__._vertical + deltaLookX, mouse_LOOK_VERTICAL_LIMIT.x, mouse_LOOK_VERTICAL_LIMIT.y);
+			float num2 = ((__instance__._vertical > 0f) ? (__instance__._vertical * (1f - __instance__._horizontal / vector.y * (__instance__._horizontal / vector.y))) : __instance__._vertical);
+			if (__instance__._setResetedLookNextFrame)
+			{
+				__instance__._isResettingLook = false;
+				__instance__._setResetedLookNextFrame = false;
+			}
+			if (__instance__._resetLook)
+			{
+				__instance__._mouseLookControl = false;
+				__instance__._resetLook = false;
+				__instance__._isResettingLook = true;
+				deltaLookY = 0f;
+				deltaLookX = 0f;
+			}
+			if (Math.Abs(deltaLookY) >= 1E-45f && Math.Abs(deltaLookX) >= 1E-45f)
+			{
+				__instance__._mouseLookControl = true;
+			}
+			if (!__instance__._mouseLookControl && withReturn)
+			{
+				if (Mathf.Abs(__instance__._horizontal) > 0.01f)
+				{
+					__instance__._horizontal = Mathf.Lerp(__instance__._horizontal, 0f, Time.deltaTime * 15f);
+				}
+				else
+				{
+					__instance__._horizontal = 0f;
+				}
+				if (Mathf.Abs(__instance__._vertical) > 0.01f)
+				{
+					__instance__._vertical = Mathf.Lerp(__instance__._vertical, 0f, Time.deltaTime * 15f);
+				}
+				else
+				{
+					__instance__._vertical = 0f;
+				}
+			}
+			if (!__instance__._isResettingLook && __instance__._horizontal != 0f && __instance__._vertical != 0f)
+			{
+				__instance__._isLooking = true;
+			}
+			else
+			{
+				__instance__._isLooking = false;
+			}
+			if (__instance__._horizontal == 0f && __instance__._vertical == 0f)
+			{
+				__instance__._setResetedLookNextFrame = true;
+			}
+			__instance.HeadRotation = new Vector3(num2, __instance__._horizontal, 0f);
+			__instance.ProceduralWeaponAnimation.SetHeadRotation(__instance.HeadRotation);
+
+            __instance__.__instance = null;
+            return false;
         }
     }
 }

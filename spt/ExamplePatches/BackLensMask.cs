@@ -8,7 +8,7 @@ namespace NonPipScopes.ExamplePatches
 	// so they do not clip into view
 	public class BackLensMask : MonoBehaviour
 	{
-		private CommandBuffer _commandBuffer;
+		// private CommandBuffer _commandBuffer;
 
 		public void Init(Transform backLensTransform)
 		{
@@ -30,20 +30,20 @@ namespace NonPipScopes.ExamplePatches
 			var _meshRenderer = GetComponent<MeshRenderer>();
             _meshRenderer.material = new Material(Plugin.Instance.DepthOnlyShader);
 
-			_commandBuffer = new CommandBuffer();
-			_commandBuffer.name = "BackLensMask";
-			_commandBuffer.DrawRenderer(_meshRenderer, _meshRenderer.material);
+			// _commandBuffer = new CommandBuffer();
+			// _commandBuffer.name = "BackLensMask";
+			// _commandBuffer.DrawRenderer(_meshRenderer, _meshRenderer.material);
 
-			var camera = CameraClass.Instance.Camera;
-			camera.AddCommandBuffer(CameraEvent.BeforeGBuffer, _commandBuffer);
+			// var camera = CameraClass.Instance.Camera;
+			// camera.AddCommandBuffer(CameraEvent.BeforeGBuffer, _commandBuffer);
 		}
 
 		public void OnDestroy()
 		{
-			var camera = CameraClass.Instance.Camera;
-			camera.RemoveCommandBuffer(CameraEvent.BeforeGBuffer, _commandBuffer);
-			_commandBuffer.Release();
-            _commandBuffer = null;
+			// var camera = CameraClass.Instance.Camera;
+			// camera.RemoveCommandBuffer(CameraEvent.BeforeGBuffer, _commandBuffer);
+			// _commandBuffer.Release();
+   //          _commandBuffer = null;
 		}
 	}
 }
