@@ -17,57 +17,7 @@ using System.Collections.Generic;
 using static EFT.Player;
 
 namespace NonPipScopes.ExamplePatches {
-    public struct PlayerStatus {
-        public Option<Player> PlayerOption;
-        public bool IsWeaponReady;
-        public bool IsInHideout;
-    }
-
     public static class Helpers {
-        public static string CompactCollimator = "55818acf4bdc2dde698b456b";
-        public static string Collimator = "55818ad54bdc2ddc698b4569";
-        public static string AssaultScope = "55818add4bdc2d5b648b456f";
-        public static string OpticScope = "55818ae44bdc2dde698b456c";
-        public static string IronSight = "55818ac54bdc2d5b648b456e";
-        public static string SpecialScope = "55818aeb4bdc2ddc698b456a";
-        public static string[] Scopes = new string[] { CompactCollimator, Collimator, AssaultScope, OpticScope, IronSight, SpecialScope };
-
-        public static bool IsScope(Mod mod) {
-            foreach (string scopeTypeId in Scopes) {
-                if (mod.GetType() == TemplateIdToObjectMappingsClass.TypeTable[scopeTypeId]) {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        public static PlayerStatus GetPlayerStatus() {
-            var gameWorld = Singleton<GameWorld>.Instance;
-            if (!gameWorld) {
-                return new PlayerStatus() {
-                    PlayerOption = default,
-                    IsWeaponReady = false,
-                    IsInHideout = false,
-                };
-            }
-
-            var player = gameWorld.MainPlayer;
-            if (!player) {
-                return new PlayerStatus() {
-                    PlayerOption = default,
-                    IsWeaponReady = false,
-                    IsInHideout = false,
-                };
-            }
-
-            return new PlayerStatus() {
-                PlayerOption = new Option<Player>(player),
-                IsWeaponReady = player.HandsController && player.HandsController.Item != null && player.HandsController.Item is Weapon,
-                IsInHideout = player is HideoutPlayer,
-            };
-        }
-
         public static string GetGameObjectPath(GameObject obj)
         {
             StringBuilder pathBuilder = new StringBuilder();
@@ -146,11 +96,6 @@ namespace NonPipScopes.ExamplePatches {
 			var zoom = Mathf.Tan(fovRad * 0.5f) / Mathf.Tan(fovZoomedRad * 0.5f);
 			return zoom;
 		}
-
-		// public static float CalculateRibcageScale(float zoom)
-		// {
-
-		// }
     }
 
     // changes "HUD FOV", or how the player model is rendered
@@ -205,95 +150,95 @@ namespace NonPipScopes.ExamplePatches {
         {
 			__instance__.__instance = __instance;
 
-            var firearmController = __instance__._firearmController;
-            if (!firearmController) {
-                return;
-            }
+            // var firearmController = __instance__._firearmController;
+            // if (!firearmController) {
+            //     return;
+            // }
 
-            var player = _playerField.Get(firearmController);
-            if (player && player.IsYourPlayer)
-            {
-                ChangeMainCamFOV(player);
-            }
+            // var player = _playerField.Get(firearmController);
+            // if (player && player.IsYourPlayer)
+            // {
+            //     ChangeMainCamFOV(player);
+            // }
 
 			__instance__.__instance = null;
         }
 
-        public static void ChangeMainCamFOV(Player player)
-        {
-            var plugin = Plugin.Instance;
-            var camera = CameraClass.Instance.Camera;
+        // public static void ChangeMainCamFOV(Player player)
+        // {
+        //     var plugin = Plugin.Instance;
+        //     var camera = CameraClass.Instance.Camera;
 
-            var pwa = player.ProceduralWeaponAnimation;
-            var firearmController = player.HandsController as FirearmController;
+        //     var pwa = player.ProceduralWeaponAnimation;
+        //     var firearmController = player.HandsController as FirearmController;
 
-            float baseFov = pwa.Single_2;
-            float zoom = 1f;
+        //     float baseFov = pwa.Single_2;
+        //     float zoom = 1f;
 
-            if (firearmController
-                && pwa.PointOfView == EPointOfView.FirstPerson
-                && !pwa.Sprint
-                && pwa.IsAiming)
-            {
-                var sight = pwa.CurrentAimingMod;
-                var data = sight.AdjustableOpticData;
-                var scopeIndex = sight.SelectedScope;
-                var scopeModeIndex = sight.SelectedScopeMode;
+        //     if (firearmController
+        //         && pwa.PointOfView == EPointOfView.FirstPerson
+        //         && !pwa.Sprint
+        //         && pwa.IsAiming)
+        //     {
+        //         var sight = pwa.CurrentAimingMod;
+        //         var data = sight.AdjustableOpticData;
+        //         var scopeIndex = sight.SelectedScope;
+        //         var scopeModeIndex = sight.SelectedScopeMode;
 
-                if (data is CollimatorTemplateClass) {
-                    Logger.LogWarning($"CollimatorTemplateClass");
-                }
-                if (data is CompactCollimatorTemplateClass) {
-                    Logger.LogWarning($"CompactCollimator");
-                }
-                if (data is OpticScopeTemplateClass opticScope) {
-                    // var zooms = opticScope.Zooms[scopeIndex];
-                    // zoom = zooms[scopeModeIndex];
-                    Logger.LogWarning($"OpticScope");
-                }
-                if (data is AssaultScopeTemplateClass assaultScope) {
-                    var zooms = assaultScope.Zooms[scopeIndex];
-                    zoom = zooms[scopeModeIndex];
+        //         if (data is CollimatorTemplateClass) {
+        //             Logger.LogWarning($"CollimatorTemplateClass");
+        //         }
+        //         if (data is CompactCollimatorTemplateClass) {
+        //             Logger.LogWarning($"CompactCollimator");
+        //         }
+        //         if (data is OpticScopeTemplateClass opticScope) {
+        //             // var zooms = opticScope.Zooms[scopeIndex];
+        //             // zoom = zooms[scopeModeIndex];
+        //             Logger.LogWarning($"OpticScope");
+        //         }
+        //         if (data is AssaultScopeTemplateClass assaultScope) {
+        //             var zooms = assaultScope.Zooms[scopeIndex];
+        //             zoom = zooms[scopeModeIndex];
 
-                    // var weaponRoot = firearmController.ControllerGameObject;
-                    // var handsRoot = player.PlayerBody.BodySkins[EBodyModelPart.Hands];
+        //             // var weaponRoot = firearmController.ControllerGameObject;
+        //             // var handsRoot = player.PlayerBody.BodySkins[EBodyModelPart.Hands];
 
-                    var opticCamera = CameraClass.Instance.OpticCameraManager.Camera;
-                    opticCamera.gameObject.SetActive(false);
+        //             var opticCamera = CameraClass.Instance.OpticCameraManager.Camera;
+        //             opticCamera.gameObject.SetActive(false);
 
-                    var scope = pwa.CurrentScope.ScopePrefabCache;
-                    var opticSight = scope.CurrentModOpticSight;
-                    var backLensTransform = opticSight.transform.FindChild("backLens");
-                    var backLensMaskTransform = opticSight.transform.FindChild("backLensMask");
-                    if (backLensTransform && !backLensMaskTransform) {
-                        var backLensMask = new GameObject("backLensMask", typeof(MeshFilter), typeof(MeshRenderer), typeof(BackLensMask));
-                        backLensMask.GetComponent<BackLensMask>().Init(backLensTransform);
-                        backLensTransform.gameObject.SetActive(false);
-                    }
+        //             var scope = pwa.CurrentScope.ScopePrefabCache;
+        //             var opticSight = scope.CurrentModOpticSight;
+        //             var backLensTransform = opticSight.transform.FindChild("backLens");
+        //             var backLensMaskTransform = opticSight.transform.FindChild("backLensMask");
+        //             if (backLensTransform && !backLensMaskTransform) {
+        //                 var backLensMask = new GameObject("backLensMask", typeof(MeshFilter), typeof(MeshRenderer), typeof(BackLensMask));
+        //                 backLensMask.GetComponent<BackLensMask>().Init(backLensTransform);
+        //                 backLensTransform.gameObject.SetActive(false);
+        //             }
 
-                    Logger.LogWarning($"AssaultScope zoom: {zoom}");
-                }
-            }
+        //             Logger.LogWarning($"AssaultScope zoom: {zoom}");
+        //         }
+        //     }
 
-            var resultFov = baseFov;
-            if (zoom != 1) {
-                var baseFovRad = baseFov * Mathf.Deg2Rad;
-                var near = camera.nearClipPlane;
-                var height = 2 * near * Mathf.Tan(baseFovRad * 0.5f);
-                var resultFovRad = 2 * Mathf.Atan2(height, 2 * zoom * near);
-                resultFov = resultFovRad * Mathf.Rad2Deg;
-            }
+        //     var resultFov = baseFov;
+        //     if (zoom != 1) {
+        //         var baseFovRad = baseFov * Mathf.Deg2Rad;
+        //         var near = camera.nearClipPlane;
+        //         var height = 2 * near * Mathf.Tan(baseFovRad * 0.5f);
+        //         var resultFovRad = 2 * Mathf.Atan2(height, 2 * zoom * near);
+        //         resultFov = resultFovRad * Mathf.Rad2Deg;
+        //     }
 
-            plugin.FovDataOption = new Option<FovData>(new FovData() {
-                BaseFOV = baseFov,
-                Zoom = zoom,
-                ResultFOV = resultFov,
-            });
+        //     plugin.FovDataOption = new Option<FovData>(new FovData() {
+        //         BaseFOV = baseFov,
+        //         Zoom = zoom,
+        //         ResultFOV = resultFov,
+        //     });
 
-            // CameraClass.Instance.SetFov(resultFov, 1f);
-            // player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
-            // player.SetCompensationScale(false);
-        }
+        //     // CameraClass.Instance.SetFov(resultFov, 1f);
+        //     // player.CalculateScaleValueByFov(CameraClass.Instance.Fov);
+        //     // player.SetCompensationScale(false);
+        // }
 
 		public static (float fov, float ribcageScale) CalculateTargetCamera(Player player, bool usesWeapon)
 		{
@@ -455,8 +400,6 @@ namespace NonPipScopes.ExamplePatches {
 						CameraClass.Instance.SetFov(num, 1f, !__instance__._isAiming);
 						player.RibcageScaleCurrentTarget = ribcageScale;
 						// player.RibcageScaleCurrent = ribcageScale;
-						// player.CalculateScaleValueByFov(num);
-						// player.SetCompensationScale(false);
 						Logger.LogWarning($"Patch_PWA_method_23: _isAiming: {__instance__._isAiming}: fov: {num}");
 					}
 				}
@@ -530,8 +473,6 @@ namespace NonPipScopes.ExamplePatches {
 					CameraClass.Instance.SetFov(num, 1f, true);
 					__instance.RibcageScaleCurrentTarget = ribcageScale;
 					// __instance.RibcageScaleCurrent = ribcageScale;
-					// __instance.CalculateScaleValueByFov(num);
-					// __instance.SetCompensationScale(false);
 					Logger.LogWarning($"Patch_Player_Look: _mouseLookControl: {__instance__._mouseLookControl}: fov: {num}");
 				}
 				vector *= instance.MOUSE_LOOK_LIMIT_IN_AIMING_COEF;
